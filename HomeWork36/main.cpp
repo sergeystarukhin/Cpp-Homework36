@@ -130,7 +130,7 @@ public:
 
     double getProgressPercent() const     // скільки шляху від 2-ї до 8-ї горизонталі пройдено
     {
-        return (row - 2) * 100 / 6;      // ВИПРАВТЕ: ділення цілочисельне
+        return static_cast<double>(row - 2) * 100 / 6;      // ВИПРАВТЕ: ділення цілочисельне
     }
 
     void print() const override
@@ -200,15 +200,66 @@ double getAverageValue(Piece** pieces, int count)
     {
         sum += pieces[i]->getValue();
     }
-    return sum / count;                   // ВИПРАВТЕ: ділення цілочисельне
+    return static_cast<double>(sum) / count;                   // ВИПРАВТЕ: ділення цілочисельне
 }
 
 // ===== Ваш код =====
+
+
+void pawnStep(Piece& piece)
+{
+    Pawn& pawn = dynamic_cast<Pawn&>(piece);
+    pawn.advance();
+}
 
 int main()
 {
     SetConsoleOutputCP(65001);
     SetConsoleCP(65001);
+
+    //ЧАСТИНА 1.
+    Pawn pawn(6);
+    pawn.print();
+
+    //ЧАСТИНА 2.
+    int count = 5;
+    Piece** figures = new Piece * [count] {new Pawn(7), new Knight(), new Bishop(), new Rook(), new Pawn(4)};
+    for (int i = 0; i < count; ++i)
+    {
+        cout << endl;
+        figures[i]->print();        
+    }
+    cout << endl;
+    cout << "Средняя ценность фигур: " << getAverageValue(figures, count) << endl;
+
+    try
+    {
+        pawnStep(*figures[0]);
+        pawnStep(*figures[1]);
+    }
+    catch (const bad_cast&)
+    {
+        cout << "Ця фігура не пішак — так ходити не може" << endl;
+    }
+
+    for (int i = 0; i < count; ++i)
+    {
+        Pawn* pawn = dynamic_cast<Pawn*>(figures[i]);
+        if (pawn != nullptr && pawn->canPromote())
+        {
+            delete figures[i];
+            figures[i] = new Queen();
+            cout << "Пішак перетворився на ферзя!" << endl;
+        }
+    }
+
+    cout << "Средняя ценность фигур: " << getAverageValue(figures, count) << endl;
+
+    for (int i = 0; i < count; ++i)
+    {
+        delete figures[i];
+    }
+    delete[] figures;
 
     return 0;
 }
@@ -216,12 +267,21 @@ int main()
 /*
   ВІДПОВІДІ НА ЧАСТИНУ «ПОЯСНИ»
 
-  1.
+  1. Чим static_cast<double>(sum) кращий за(double)sum ? Чим небезпечне перетворення в стилі C ?
+  Превращение в стиле С очень слабо проверяется компилятором и снимает const
 
-  2.
+  2. Чому до виправлення getAverageValue повертала 2, а не 2.6 ? Чому static_cast<double>(sum / count) теж не допоможе ?
+  Потому что выражение с переменными типа int даст результат типа int.
+  static_cast<double>(sum / count) - не поможет, потому что здесь приводится в double уже результат выражения, а он - int
 
-  3.
+  3. Що повертає dynamic_cast для покажчика і що робить для посилання, якщо фігура не пішак ?
+     Що сталося б у кроці 3, якби замість dynamic_cast<Pawn*> написати static_cast<Pawn*> ?
+  dynamic_cast выбрасывает исключение bad_cast и присваивает указателю значение - nullptr
+  static_cast не умеет делать проверку, соответствует ли реальный класс указанному, это приведёт к ошибкам при работе с объектом
 
-  4.
+  4. Чому dynamic_cast працює лише тоді, коли в Piece є хоча б один віртуальний метод ?
+     І чому перетворення пішака — виправданий випадок для dynamic_cast ?
+  Потому что dynamic_cast работает только с полиморфными классами
+  Для пешки оправдано его использовать потому что у пешки есть уникальная особенность превращения, которой нет у других фигур
 
 */
